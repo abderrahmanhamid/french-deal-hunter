@@ -1,6 +1,6 @@
-﻿# ðŸ‡«ðŸ‡· French Deal Hunter
+# 🇫🇷 French Deal Hunter
 
-Monitor French online stores for a product, and get a **Telegram alert with a screenshot** the moment a matching, in-stock item shows up inside your price range. Everything is configured from a local web dashboard â€” no secrets in code.
+Monitor French online stores for a product, and get a **Telegram alert with a screenshot** the moment a matching, in-stock item shows up inside your price range. Everything is configured from a local web dashboard — no secrets in code.
 
 Stores: Carrefour, Fnac, Amazon.fr, Micromania, Cdiscount, Boulanger, Leboncoin (easy to add more).
 
@@ -24,12 +24,12 @@ python app.py
 
 ## Configure (all in the dashboard)
 
-1. **Telegram Settings** â€“ paste your Bot Token and Chat ID, click **Save**, then **Test Telegram**.
+1. **Telegram Settings** – paste your Bot Token and Chat ID, click **Save**, then **Test Telegram**.
    - Bot Token: talk to [@BotFather](https://t.me/BotFather), send `/newbot`.
    - Personal Chat ID: message your bot, then open `https://api.telegram.org/bot<TOKEN>/getUpdates` and read `chat.id` (or use @userinfobot).
    - Group Chat ID: add the bot to the group, send a message, read `chat.id` (starts with `-100`).
    - The token is stored in the local SQLite DB and shown masked afterwards.
-2. **Add New Monitor** â€“ product keywords, stores, min/max price (â‚¬), check interval (random jitter is added), and an optional per-monitor Chat ID.
+2. **Add New Monitor** – product keywords, stores, min/max price (€), check interval (random jitter is added), and an optional per-monitor Chat ID.
 3. Use **Pause / Start / Delete** on the monitor list; watch the **Live Logs**.
 
 Optional: copy `.env.example` to `.env` to provide fallback `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` (values saved in the dashboard win).
