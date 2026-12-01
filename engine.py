@@ -114,7 +114,7 @@ class Engine:
                     for p in hits:
                         if db.already_alerted(mid, p.url, p.price):
                             continue
-                        await self._alert(ctx, m, p, page)
+                        await self._alert(ctx, m, p, page, scraper)
                 except BlockedError as e:
                     db.log(f"{e}", "warn", mid)
                 except Exception as e:
@@ -126,13 +126,18 @@ class Engine:
             await ctx.close()
             db.touch_checked(mid)
 
-    async def _alert(self, ctx, m, p, listing_page):
+    async def _alert(self, ctx, m, p, listing_page, scraper):
         path = os.path.join(SHOT_DIR, f"{uuid.uuid4().hex}.png")
         try:
             prod = await ctx.new_page()
             try:
                 await prod.goto(p.url, wait_until="domcontentloaded", timeout=40000)
-                await prod.wait_for_timeout(2000)
+                await prod.wait_for_timeout(1500)
+                await scraper.after_load(prod)  # dismiss cookie banner before judging/capturing
+                if not await scraper.product_in_stock(prod):
+                    db.log(f"{p.store}: product page shows out of stock, alert skipped: {p.title[:60]}",
+                           "warn", m["id"])
+                    return
                 await prod.screenshot(path=path)
             finally:
                 await prod.close()

@@ -4,12 +4,20 @@ import unicodedata
 from dataclasses import dataclass
 from urllib.parse import quote_plus, urljoin
 
+OUT_OF_STOCK_PHRASES = (
+    "produit indisponible", "plus de stock", "indisponible en livraison",
+    "ce produit a déserté les rayons",
+)
 OUT_OF_STOCK_HINTS = (
     "indisponible", "rupture", "épuisé", "epuise", "momentanément", "momentanement",
     "plus disponible", "non disponible", "out of stock", "currently unavailable",
     "actuellement indisponible", "bientôt disponible", "bientot disponible",
     "précommande", "precommande", "alertez-moi", "prévenez-moi",
-)
+) + OUT_OF_STOCK_PHRASES
+
+COOKIE_SELECTORS = ("#onetrust-reject-all-handler", "#onetrust-accept-btn-handler")
+COOKIE_LABELS = ("Refuser tout", "Accepter tout", "Tout accepter", "Accepter", "Accepter et fermer",
+                 "J'accepte", "Continuer sans accepter")
 
 
 @dataclass
@@ -102,15 +110,33 @@ class BaseScraper:
         return url
 
     async def after_load(self, page):
-        """Hook: dismiss cookie banners etc."""
-        for label in ("Tout accepter", "Accepter", "Accepter et fermer", "J'accepte", "Continuer sans accepter"):
+        """Hook: dismiss cookie banners (OneTrust ids first, then labelled buttons)."""
+        for sel in COOKIE_SELECTORS:
             try:
-                btn = page.get_by_role("button", name=label)
+                btn = page.locator(sel)
                 if await btn.count():
                     await btn.first.click(timeout=1500)
+                    await page.wait_for_timeout(500)
+                    return
+            except Exception:
+                pass
+        for label in COOKIE_LABELS:
+            try:
+                btn = page.get_by_role("button", name=label, exact=True)
+                if await btn.count():
+                    await btn.first.click(timeout=1500)
+                    await page.wait_for_timeout(500)
                     break
             except Exception:
                 pass
+
+    async def product_in_stock(self, page) -> bool:
+        """Hook: re-verify availability on a loaded product page (keyword check on its text)."""
+        try:
+            text = (await page.inner_text("body")).lower()
+        except Exception:
+            return True  # page text unreadable: rely on the listing's own stock check
+        return not any(p in text for p in OUT_OF_STOCK_PHRASES)
 
     def card_in_stock(self, text: str) -> bool:
         low = text.lower()
