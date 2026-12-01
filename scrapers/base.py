@@ -37,7 +37,9 @@ def parse_price(text: str) -> float | None:
     if not text:
         return None
     text = text.replace(" ", " ").replace("\xa0", " ")
-    m = re.search(r"(\d[\d\s.]*)(?:,|€)(\d{2})\b", text)  # 1 099,99 / 1099€99
+    if re.fullmatch(r"[\d\s,.€]+", text.strip()):  # pure price element split over lines: "899\n,99\n€"
+        text = re.sub(r"\s*\n\s*", "", text.strip())
+    m = re.search(r"(\d[\d .]*)(?:,|€)(\d{2})\b", text)  # 1 099,99 / 1099€99 (spaces only, no newlines)
     if m:
         whole = re.sub(r"[\s.]", "", m.group(1))
         return float(f"{whole}.{m.group(2)}")
@@ -80,15 +82,24 @@ class BaseScraper:
                 }))""",
             [self.card_selector, self.title_selector, self.price_selector,
              self.link_selector, max_results])
-        out = []
+        out, seen = [], set()
         for r in raw:
-            price = parse_price(r["price"]) or parse_price(r["text"])
+            price = parse_price(r["price"])
+            if price is None:  # fallback: per line, so digits from other lines (e.g. "PS5") can't merge in
+                price = next((p for p in map(parse_price, r["text"].splitlines()) if p), None)
             title = " ".join(r["title"].split())
             if not (title and price and r["href"]):
                 continue
-            out.append(Product(self.name, title, price, urljoin(self.base_url, r["href"]),
-                               self.card_in_stock(r["text"])))
+            url = self.clean_url(urljoin(self.base_url, r["href"]))
+            if url in seen:
+                continue
+            seen.add(url)
+            out.append(Product(self.name, title, price, url, self.card_in_stock(r["text"])))
         return out
+
+    def clean_url(self, url: str) -> str:
+        """Hook: strip tracking junk so dedupe and buy links are stable."""
+        return url
 
     async def after_load(self, page):
         """Hook: dismiss cookie banners etc."""

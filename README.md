@@ -1,6 +1,6 @@
-# 🇫🇷 French Deal Hunter
+﻿# ðŸ‡«ðŸ‡· French Deal Hunter
 
-Monitor French online stores for a product, and get a **Telegram alert with a screenshot** the moment a matching, in-stock item shows up inside your price range. Everything is configured from a local web dashboard — no secrets in code.
+Monitor French online stores for a product, and get a **Telegram alert with a screenshot** the moment a matching, in-stock item shows up inside your price range. Everything is configured from a local web dashboard â€” no secrets in code.
 
 Stores: Carrefour, Fnac, Amazon.fr, Micromania, Cdiscount, Boulanger, Leboncoin (easy to add more).
 
@@ -24,12 +24,12 @@ python app.py
 
 ## Configure (all in the dashboard)
 
-1. **Telegram Settings** – paste your Bot Token and Chat ID, click **Save**, then **Test Telegram**.
+1. **Telegram Settings** â€“ paste your Bot Token and Chat ID, click **Save**, then **Test Telegram**.
    - Bot Token: talk to [@BotFather](https://t.me/BotFather), send `/newbot`.
    - Personal Chat ID: message your bot, then open `https://api.telegram.org/bot<TOKEN>/getUpdates` and read `chat.id` (or use @userinfobot).
    - Group Chat ID: add the bot to the group, send a message, read `chat.id` (starts with `-100`).
    - The token is stored in the local SQLite DB and shown masked afterwards.
-2. **Add New Monitor** – product keywords, stores, min/max price (€), check interval (random jitter is added), and an optional per-monitor Chat ID.
+2. **Add New Monitor** â€“ product keywords, stores, min/max price (â‚¬), check interval (random jitter is added), and an optional per-monitor Chat ID.
 3. Use **Pause / Start / Delete** on the monitor list; watch the **Live Logs**.
 
 Optional: copy `.env.example` to `.env` to provide fallback `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` (values saved in the dashboard win).
@@ -42,9 +42,21 @@ Headless Chromium (`fr-FR`, realistic user agent, basic stealth patches) searche
 
 Create `scrapers/mystore.py` with a `BaseScraper` subclass (search URL with `{q}`, CSS selectors for card/title/price/link) and register it in `scrapers/__init__.py`.
 
+## Store status (tested 2026-12)
+
+| Store | Status |
+|---|---|
+| Carrefour, Cdiscount, Micromania | Working in headless mode |
+| Boulanger | Working; correctly detects "Retrait/Livraison indisponible" as out of stock |
+| Amazon.fr | Works **only with an installed Google Chrome** (the app uses it automatically; bundled Chromium gets a block page) |
+| Fnac, Leboncoin | **Blocked** by anti-bot protection (DataDome-style). The log shows a warning; they need a residential proxy or similar to work |
+
+Set `USE_BUNDLED_CHROMIUM=1` to force Playwright's Chromium instead of system Chrome.
+
 ## Honest limitations
 
-- Store sites change their HTML and several (Amazon, Leboncoin, Cdiscount, Fnac) use anti-bot protection. When blocked, the log shows a warning instead of results. CSS selectors may need occasional updates.
+- Store sites change their HTML, so CSS selectors may need occasional updates.
+- Keyword matching is token-based: keyword-stuffed listings (e.g. accessories whose title lists "PS5 Pro") can match. Use a sensible min price to filter them.
 - Stock detection is heuristic (out-of-stock keywords on the listing card).
 - Respect each site's terms of service; keep intervals reasonable.
 
@@ -56,3 +68,4 @@ Create `scrapers/mystore.py` with a `BaseScraper` subclass (search URL with `{q}
 ## License
 
 MIT
+

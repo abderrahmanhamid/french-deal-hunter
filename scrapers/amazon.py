@@ -10,6 +10,11 @@ class Amazon(BaseScraper):
     price_selector = ".a-price .a-offscreen"
     link_selector = "h2 a, a.a-link-normal.s-no-outline"
 
+    def clean_url(self, url: str) -> str:
+        import re
+        m = re.search(r"/dp/([A-Z0-9]{10})", url)
+        return f"{self.base_url}/dp/{m.group(1)}" if m else url
+
     def card_in_stock(self, text: str) -> bool:
         # Amazon cards without a price are usually unavailable; the base class
         # already drops priced-less cards, so only check the hint words here.

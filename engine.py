@@ -54,8 +54,7 @@ class Engine:
                     due = [m for m in db.active_monitors()
                            if m["id"] in self._force or self._next_run.get(m["id"], 0) <= time.time()]
                     if due and browser is None:
-                        browser = await pw.chromium.launch(
-                            headless=True, args=["--disable-blink-features=AutomationControlled"])
+                        browser = await self._launch(pw)
                     for m in due:
                         self._force.discard(m["id"])
                         interval = max(30, m["interval_sec"])
@@ -72,6 +71,20 @@ class Engine:
                 await asyncio.sleep(2)
             if browser:
                 await browser.close()
+
+    async def _launch(self, pw):
+        """Prefer an installed Google Chrome (far less likely to be blocked, e.g. by
+        Amazon); fall back to Playwright's bundled Chromium."""
+        args = ["--disable-blink-features=AutomationControlled"]
+        if os.environ.get("USE_BUNDLED_CHROMIUM") != "1":
+            try:
+                b = await pw.chromium.launch(channel="chrome", headless=True, args=args)
+                db.log("Browser: system Google Chrome (headless)")
+                return b
+            except Exception:
+                pass
+        db.log("Browser: bundled Chromium (headless)")
+        return await pw.chromium.launch(headless=True, args=args)
 
     async def _new_context(self, browser):
         ctx = await browser.new_context(
