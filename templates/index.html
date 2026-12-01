@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>French Deal Hunter</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+<header class="bg-indigo-700 text-white px-6 py-4 shadow">
+  <h1 class="text-xl font-bold">🇫🇷 French Deal Hunter</h1>
+  <p class="text-indigo-200 text-sm">Stock &amp; price monitor with Telegram alerts</p>
+</header>
+
+<main class="max-w-6xl mx-auto p-4 grid gap-4 lg:grid-cols-2">
+  <!-- Telegram settings -->
+  <section class="bg-white rounded-xl shadow p-5">
+    <h2 class="font-semibold text-lg mb-3">Telegram Settings</h2>
+    <label class="block text-sm font-medium">Bot Token</label>
+    <input id="tok" type="text" autocomplete="off" placeholder="123456:ABC..." class="w-full border rounded px-3 py-2 mb-3">
+    <label class="block text-sm font-medium">Chat ID (personal or group)</label>
+    <input id="chat" type="text" placeholder="123456789 or -1001234567890" class="w-full border rounded px-3 py-2 mb-3">
+    <div class="flex gap-2">
+      <button onclick="saveSettings()" class="bg-indigo-600 hover:bg-indigo-700 text-white rounded px-4 py-2">Save</button>
+      <button onclick="testTg()" class="bg-emerald-600 hover:bg-emerald-700 text-white rounded px-4 py-2">Test Telegram</button>
+      <span id="tgmsg" class="text-sm self-center"></span>
+    </div>
+    <details class="mt-3 text-sm text-slate-600 bg-slate-50 rounded p-3">
+      <summary class="cursor-pointer font-medium">How do I get these?</summary>
+      <ul class="list-disc ml-5 mt-2 space-y-1">
+        <li><b>Bot Token:</b> open Telegram, talk to <code>@BotFather</code>, send <code>/newbot</code> and copy the token.</li>
+        <li><b>Personal Chat ID:</b> send any message to your bot, then open <code>https://api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</code> and read <code>chat.id</code> (or message <code>@userinfobot</code>).</li>
+        <li><b>Group Chat ID:</b> add the bot to the group, send a message, and read <code>chat.id</code> from <code>getUpdates</code> (it starts with <code>-100</code>).</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- New monitor -->
+  <section class="bg-white rounded-xl shadow p-5">
+    <h2 class="font-semibold text-lg mb-3">Add New Monitor</h2>
+    <form id="mform" onsubmit="addMonitor(event)" class="space-y-3">
+      <input id="m_name" required minlength="2" placeholder="Product name / keywords (e.g. PS5 Pro)" class="w-full border rounded px-3 py-2">
+      <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        {% for s in stores %}
+        <label class="flex items-center gap-1"><input type="checkbox" name="store" value="{{ s }}" checked> {{ s }}</label>
+        {% endfor %}
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <input id="m_min" type="number" min="0" step="0.01" value="0" placeholder="Min €" class="border rounded px-3 py-2">
+        <input id="m_max" type="number" min="1" step="0.01" required placeholder="Max €" class="border rounded px-3 py-2">
+        <input id="m_int" type="number" min="30" max="3600" value="120" title="Seconds (random jitter is added)" class="border rounded px-3 py-2">
+      </div>
+      <p class="text-xs text-slate-500">Prices in €. Last field: check interval in seconds (60–180 recommended; ±random jitter).</p>
+      <input id="m_chat" placeholder="Custom Chat ID (optional, defaults to global)" class="w-full border rounded px-3 py-2">
+      <button class="bg-indigo-600 hover:bg-indigo-700 text-white rounded px-4 py-2">Add monitor</button>
+      <span id="mmsg" class="text-sm text-red-600"></span>
+    </form>
+  </section>
+
+  <!-- Monitors -->
+  <section class="bg-white rounded-xl shadow p-5">
+    <h2 class="font-semibold text-lg mb-3">Active Monitors</h2>
+    <div id="monitors" class="space-y-2 text-sm"></div>
+  </section>
+
+  <!-- Logs -->
+  <section class="bg-white rounded-xl shadow p-5">
+    <h2 class="font-semibold text-lg mb-3">Live Logs</h2>
+    <div id="logs" class="bg-slate-900 text-slate-200 font-mono text-xs rounded p-3 h-72 overflow-y-auto"></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+async function api(path, method = 'GET', body) {
+  const r = await fetch(path, {method, headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Invalid input');
+  return data;
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function say(id, msg, ok) { const e = $(id); e.textContent = msg; e.className = 'text-sm ' + (ok ? 'text-emerald-600' : 'text-red-600'); }
+
+async function loadSettings() {
+  const s = await api('/api/settings');
+  $('tok').value = s.bot_token_masked; $('chat').value = s.chat_id;
+}
+async function saveSettings() {
+  try { const s = await api('/api/settings', 'POST', {bot_token: $('tok').value, chat_id: $('chat').value});
+        $('tok').value = s.bot_token_masked; say('tgmsg', 'Saved', true); } catch (e) { say('tgmsg', e.message); }
+}
+async function testTg() {
+  say('tgmsg', 'Sending...', true);
+  try { await saveSettings(); await api('/api/telegram/test', 'POST'); say('tgmsg', 'Test message sent ✔', true); }
+  catch (e) { say('tgmsg', e.message); }
+}
+async function addMonitor(ev) {
+  ev.preventDefault();
+  const stores = [...document.querySelectorAll('input[name=store]:checked')].map(c => c.value);
+  try {
+    await api('/api/monitors', 'POST', {name: $('m_name').value, stores, min_price: +$('m_min').value || 0,
+      max_price: +$('m_max').value, interval_sec: +$('m_int').value || 120, chat_id: $('m_chat').value});
+    $('mmsg').textContent = ''; $('m_name').value = ''; refresh();
+  } catch (e) { $('mmsg').textContent = e.message; }
+}
+async function act(id, action) { await api(`/api/monitors/${id}/${action}`, 'POST'); refresh(); }
+async function del(id) { if (confirm('Delete this monitor?')) { await api(`/api/monitors/${id}`, 'DELETE'); refresh(); } }
+
+function btn(label, cls, fn) { const b = el('button', 'rounded px-2 py-1 text-white ' + cls, label); b.onclick = fn; return b; }
+async function refresh() {
+  const [ms, logs] = await Promise.all([api('/api/monitors'), api('/api/logs')]);
+  const box = $('monitors'); box.replaceChildren();
+  if (!ms.length) box.append(el('p', 'text-slate-500', 'No monitors yet.'));
+  for (const m of ms) {
+    const row = el('div', 'border rounded p-3 flex flex-wrap items-center justify-between gap-2');
+    const info = el('div');
+    info.append(el('div', 'font-semibold', `${m.name}  ${m.active ? '🟢' : '⏸'}`),
+      el('div', 'text-slate-500', `${m.stores.join(', ')} · ${m.min_price}–${m.max_price} € · every ~${m.interval_sec}s${m.chat_id ? ' · custom chat' : ''}`),
+      el('div', 'text-slate-400 text-xs', 'Last checked: ' + (m.last_checked ? m.last_checked.replace('T', ' ') : 'never')));
+    const actions = el('div', 'flex gap-1');
+    actions.append(m.active ? btn('Pause', 'bg-amber-500', () => act(m.id, 'pause')) : btn('Start', 'bg-emerald-600', () => act(m.id, 'start')),
+      btn('Delete', 'bg-red-600', () => del(m.id)));
+    row.append(info, actions); box.append(row);
+  }
+  const lb = $('logs'); const atBottom = true; lb.replaceChildren();
+  const colors = {error: 'text-red-400', warn: 'text-amber-300', success: 'text-emerald-400'};
+  for (const l of logs) lb.append(el('div', colors[l.level] || '', `${l.created_at.slice(11)} ${l.monitor_id ? '#' + l.monitor_id + ' ' : ''}${l.message}`));
+}
+loadSettings(); refresh(); setInterval(refresh, 4000);
+</script>
+</body>
+</html>
